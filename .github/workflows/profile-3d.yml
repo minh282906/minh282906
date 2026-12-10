@@ -27,7 +27,6 @@ jobs:
           import html, json, math, os, re, urllib.request
           import xml.etree.ElementTree as ET
 
-          # --- 1. Làm sạch, thêm tiêu đề & tạo vòng lặp mượt cho profile-night-rainbow.svg ---
           p3d = "profile-3d-contrib/profile-night-rainbow.svg"
           ET.register_namespace("", "http://www.w3.org/2000/svg")
           ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
@@ -62,17 +61,13 @@ jobs:
           )
           open(p3d, "w", encoding="utf-8").write(svg_str)
 
-          # --- 2. Lấy thống kê ngôn ngữ (Public + Private) & vẽ languages-donut.svg ---
           query = """
           query {
             viewer {
               repositories(first: 100, ownerAffiliations: OWNER, isFork: false) {
                 nodes {
                   languages(first: 10, orderBy: {field: SIZE, direction: DESC}) {
-                    edges {
-                      size
-                      node { name color }
-                    }
+                    edges { size node { name color } }
                   }
                 }
               }
@@ -90,8 +85,7 @@ jobs:
           )
           data = json.loads(urllib.request.urlopen(req, timeout=20).read().decode())
 
-          totals = {}
-          colors = {}
+          totals, colors = {}, {}
           for repo in data["data"]["viewer"]["repositories"]["nodes"]:
               for edge in repo["languages"]["edges"]:
                   name = edge["node"]["name"]
@@ -101,19 +95,53 @@ jobs:
           top = sorted(totals.items(), key=lambda x: x[1], reverse=True)[:6]
           total_bytes = sum(v for _, v in top) or 1
 
-          cx, cy, r_out, r_in = 115, 130, 64, 40
+          cx, cy, ro, ri = 115, 130, 64, 40
           angle = -math.pi / 2
-          slices = []
-          legend = []
+          slices, legend = [], []
 
           for idx, (name, val) in enumerate(top):
               frac = val / total_bytes
               pct = frac * 100
               col = colors[name]
               if len(top) == 1:
-                  slices.append(f'<circle cx="{cx}" cy="{cy}" r="{(r_out+r_in)/2}" fill="none" stroke="{col}" stroke-width="{r_out-r_in}"/>')
+                  slices.append(f'<circle cx="{cx}" cy="{cy}" r="{(ro+ri)/2}" fill="none" stroke="{col}" stroke-width="{ro-ri}"/>')
               else:
                   sweep = frac * 2 * math.pi
                   a0, a1 = angle, angle + sweep
-                  x0o, y0o = cx + r_out * math.cos(a0), cy + r_out * math.sin(a0)
-                  x1o, y1o = cx + r_out * math.cos(a1), cy + r
+                  x0o, y0o = cx + ro * math.cos(a0), cy + ro * math.sin(a0)
+                  x1o, y1o = cx + ro * math.cos(a1), cy + ro * math.sin(a1)
+                  x1i, y1i = cx + ri * math.cos(a1), cy + ri * math.sin(a1)
+                  x0i, y0i = cx + ri * math.cos(a0), cy + ri * math.sin(a0)
+                  large = 1 if sweep > math.pi else 0
+                  d = f"M {x0o:.2f} {y0o:.2f} A {ro} {ro} 0 {large} 1 {x1o:.2f} {y1o:.2f} L {x1i:.2f} {y1i:.2f} A {ri} {ri} 0 {large} 0 {x0i:.2f} {y0i:.2f} Z"
+                  slices.append(f'<path d="{d}" fill="{col}" stroke="#1a1b26" stroke-width="2.5"/>')
+                  angle = a1
+
+              ly = 68 + idx * 26
+              legend.append(
+                  f'<rect x="215" y="{ly - 10}" width="11" height="11" rx="3" fill="{col}"/>'
+                  f'<text x="234" y="{ly}" font-size="13" font-weight="500" fill="#c0caf5">{html.escape(name)}</text>'
+                  f'<text x="430" y="{ly}" font-size="13" text-anchor="end" fill="#7dcfff">{pct:.1f}%</text>'
+              )
+
+          donut_svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="460" height="236" viewBox="0 0 460 236">
+            <style>text {{ font-family: "Segoe UI", "Ubuntu", Arial, sans-serif; }}</style>
+            <rect x="1" y="1" width="458" height="234" rx="12" fill="#1a1b26" stroke="#292e42" stroke-width="1.5"/>
+            <text x="24" y="34" font-size="16" font-weight="700" fill="#2AC3DE">Top Languages</text>
+            <text x="430" y="34" font-size="11" text-anchor="end" fill="#565f89">Public &amp; Private</text>
+            {"".join(slices)}
+            <text x="{cx}" y="{cy + 4}" font-size="12" font-weight="600" text-anchor="middle" fill="#565f89">Top {len(top)}</text>
+            {"".join(legend)}
+          </svg>
+          """
+          open("profile-3d-contrib/languages-donut.svg", "w", encoding="utf-8").write(donut_svg)
+          EOF
+
+      - name: Commit & Push
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -A .
+          if git commit -m "generated 3d contrib"; then
+            git push
+          fi
