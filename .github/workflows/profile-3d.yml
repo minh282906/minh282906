@@ -18,22 +18,125 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GH_PAT }}
           USERNAME: ${{ github.repository_owner }}
-      - name: Make night-rainbow loop smoothly
+
+      - name: Clean 3D SVG & Generate Custom Languages Donut
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
         run: |
           python3 - <<'EOF'
-          import re
-          p = "profile-3d-contrib/profile-night-rainbow.svg"
-          s = open(p, encoding="utf-8").read()
-          s = re.sub(
+          import html, json, math, os, re, urllib.request
+          import xml.etree.ElementTree as ET
+
+          # --- 1. Làm sạch & tạo vòng lặp mượt cho profile-night-rainbow.svg ---
+          p3d = "profile-3d-contrib/profile-night-rainbow.svg"
+          ET.register_namespace("", "http://www.w3.org/2000/svg")
+          ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
+          root = ET.fromstring(open(p3d, encoding="utf-8").read())
+
+          for ch in list(root):
+              if ch.tag.endswith("}g") or ch.tag == "g":
+                  txt = "".join(ch.itertext())
+                  tr = ch.attrib.get("transform", "")
+                  if tr in ("translate(980, 284.5)", "translate(40, 520)") or ("PullReq" in txt and "Commit" in txt) or ("other" in txt and "JavaScript" in txt):
+                      root.remove(ch)
+
+          style_el = root.find("{http://www.w3.org/2000/svg}style")
+          if style_el is not None and style_el.text:
+              style_el.text += "\n.fill-bg{fill:transparent;}"
+
+          svg_str = ET.tostring(root, encoding="unicode")
+          svg_str = re.sub(
               r'values="([^;"]+);([^"]+)"\s+dur="3s"\s+repeatCount="1"',
               lambda m: (
                   f'values="{m.group(1).strip()};{m.group(2).strip()};{m.group(2).strip()};{m.group(1).strip()};{m.group(1).strip()}" '
                   'keyTimes="0;0.25;0.70;0.90;1" dur="10s" repeatCount="indefinite"'
               ),
-              s,
+              svg_str,
           )
-          open(p, "w", encoding="utf-8").write(s)
+          open(p3d, "w", encoding="utf-8").write(svg_str)
+
+          # --- 2. Lấy thống kê ngôn ngữ (Public + Private) & vẽ languages-donut.svg ---
+          query = """
+          query {
+            viewer {
+              repositories(first: 100, ownerAffiliations: OWNER, isFork: false) {
+                nodes {
+                  languages(first: 10, orderBy: {field: SIZE, direction: DESC}) {
+                    edges {
+                      size
+                      node { name color }
+                    }
+                  }
+                }
+              }
+            }
+          }
+          """
+          req = urllib.request.Request(
+              "https://api.github.com/graphql",
+              data=json.dumps({"query": query}).encode(),
+              headers={
+                  "Authorization": f"bearer {os.environ['GH_TOKEN']}",
+                  "User-Agent": "profile-donut-script",
+                  "Content-Type": "application/json",
+              },
+          )
+          data = json.loads(urllib.request.urlopen(req, timeout=20).read().decode())
+
+          totals = {}
+          colors = {}
+          for repo in data["data"]["viewer"]["repositories"]["nodes"]:
+              for edge in repo["languages"]["edges"]:
+                  name = edge["node"]["name"]
+                  totals[name] = totals.get(name, 0) + edge["size"]
+                  colors[name] = edge["node"]["color"] or "#7DCFFF"
+
+          top = sorted(totals.items(), key=lambda x: x[1], reverse=True)[:6]
+          total_bytes = sum(v for _, v in top) or 1
+
+          cx, cy, r_out, r_in = 115, 130, 64, 40
+          angle = -math.pi / 2
+          slices = []
+          legend = []
+
+          for idx, (name, val) in enumerate(top):
+              frac = val / total_bytes
+              pct = frac * 100
+              col = colors[name]
+              if len(top) == 1:
+                  slices.append(f'<circle cx="{cx}" cy="{cy}" r="{(r_out+r_in)/2}" fill="none" stroke="{col}" stroke-width="{r_out-r_in}"/>')
+              else:
+                  sweep = frac * 2 * math.pi
+                  a0, a1 = angle, angle + sweep
+                  x0o, y0o = cx + r_out * math.cos(a0), cy + r_out * math.sin(a0)
+                  x1o, y1o = cx + r_out * math.cos(a1), cy + r_out * math.sin(a1)
+                  x1i, y1i = cx + r_in * math.cos(a1), cy + r_in * math.sin(a1)
+                  x0i, y0i = cx + r_in * math.cos(a0), cy + r_in * math.sin(a0)
+                  large = 1 if sweep > math.pi else 0
+                  d = f"M {x0o:.2f} {y0o:.2f} A {r_out} {r_out} 0 {large} 1 {x1o:.2f} {y1o:.2f} L {x1i:.2f} {y1i:.2f} A {r_in} {r_in} 0 {large} 0 {x0i:.2f} {y0i:.2f} Z"
+                  slices.append(f'<path d="{d}" fill="{col}" stroke="#1a1b26" stroke-width="2.5"/>')
+                  angle = a1
+
+              ly = 68 + idx * 26
+              legend.append(
+                  f'<rect x="215" y="{ly - 10}" width="11" height="11" rx="3" fill="{col}"/>'
+                  f'<text x="234" y="{ly}" font-size="13" font-weight="500" fill="#c0caf5">{html.escape(name)}</text>'
+                  f'<text x="430" y="{ly}" font-size="13" text-anchor="end" fill="#7dcfff">{pct:.1f}%</text>'
+              )
+
+          donut_svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="460" height="236" viewBox="0 0 460 236">
+            <style>text {{ font-family: "Segoe UI", "Ubuntu", Arial, sans-serif; }}</style>
+            <rect x="1" y="1" width="458" height="234" rx="12" fill="#1a1b26" stroke="#292e42" stroke-width="1.5"/>
+            <text x="24" y="34" font-size="16" font-weight="700" fill="#2AC3DE">Top Languages</text>
+            <text x="430" y="34" font-size="11" text-anchor="end" fill="#565f89">Public &amp; Private</text>
+            {"".join(slices)}
+            <text x="{cx}" y="{cy + 4}" font-size="12" font-weight="600" text-anchor="middle" fill="#565f89">Top {len(top)}</text>
+            {"".join(legend)}
+          </svg>
+          """
+          open("profile-3d-contrib/languages-donut.svg", "w", encoding="utf-8").write(donut_svg)
           EOF
+
       - name: Commit & Push
         run: |
           git config user.name github-actions
