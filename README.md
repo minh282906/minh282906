@@ -9,7 +9,7 @@
 I mostly build side projects to explore ideas I'm curious about, from AI applications to everyday tools. I enjoy learning by making real things and paying attention to how they feel to use.
 
 - Currently working on **[MoFu](https://github.com/minh282906/MoFu)** — local manga OCR & furigana reader (ONNX + `llama.cpp`).
-- Maintaining **[tampermonkey-manga-tools](https://github.com/minh282906/tampermonkey-manga-tools)** — userscripts for 60+ Japanese manga sites.
+- Maintaining **[tampermonkey-manga-tools](https://github.com/minh282906/tampermonkey-manga-tools)** — userscripts for 80+ Japanese manga sites.
 - Interested in **Mathematics, AI, Code, and Japanese**.
 
 ---
