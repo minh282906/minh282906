@@ -23,7 +23,7 @@ I mostly build side projects to explore ideas I'm curious about, from AI applica
 <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank" rel="noreferrer"><img src="https://skillicons.dev/icons?i=js" height="36" alt="JavaScript" title="JavaScript" /></a>
 <a href="https://kotlinlang.org/" target="_blank" rel="noreferrer"><img src="https://skillicons.dev/icons?i=kotlin" height="36" alt="Kotlin" title="Kotlin" /></a>
 <a href="https://developer.mozilla.org/en-US/docs/Web/HTML" target="_blank" rel="noreferrer"><img src="https://skillicons.dev/icons?i=html" height="36" alt="HTML5" title="HTML5" /></a>
-<a href="https://developer.mozilla.org/en-US/docs/Web/CSS" target="_blank" rel="noreferrer"><img src="https://skillicons.dev/icons?i=css" height="36" alt="CSS3" title="CSS3" /></a>
+<a href="https://developer.mozilla.org/en-US/docs/Web/CSS" target="_blank" rel="noreferrer"><img src="./icons/css.svg" height="36" alt="CSS" title="CSS" /></a>
 <a href="https://www.latex-project.org/" target="_blank" rel="noreferrer"><img src="https://skillicons.dev/icons?i=latex" height="36" alt="LaTeX" title="LaTeX" /></a>
 <a href="https://www.markdownguide.org/" target="_blank" rel="noreferrer"><img src="https://skillicons.dev/icons?i=md" height="36" alt="Markdown" title="Markdown" /></a>
 
